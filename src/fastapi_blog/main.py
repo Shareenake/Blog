@@ -1,9 +1,50 @@
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import HTMLResponse
+from fastapi.templating import Jinja2Templates
+from fastapi.staticfiles import StaticFiles
 
 app = FastAPI()
 
+app.mount("/static", StaticFiles(directory="static"), name="static")
+templates = Jinja2Templates(directory="templates")
 
-@app.get("/")
-def home():
-    return {"message": "Hello from fastapi-blog!"}
+
+posts: list[dict] = [
+    {
+        "id": 1,
+        "author": "Shareena KE",
+        "title": "FastAPI is Awesome",
+        "content": "This framework is really easy to use and super fast.",
+        "date_posted": "April 20, 2025",
+    },
+    {
+        "id": 2,
+        "author": "Jane Doe",
+        "title": "Python is Great for Web Development",
+        "content": "Python is a great language for web development, and FastAPI makes it even better.",
+        "date_posted": "April 21, 2025",
+    },
+]
+
+@app.get("/", include_in_schema=False, name="home")
+@app.get("/posts", include_in_schema=False, name="posts")
+def home(request: Request):
+    return templates.TemplateResponse(request, "home.html", {"posts": posts, "title": "Home"})
+
+
+@app.get("/posts/{post_id}", name="post_page", include_in_schema=False)
+def post_page(post_id: int, request: Request):
+    post = next((post for post in posts if post["id"] == post_id), None)
+    if post is None:
+        raise HTTPException(status_code=404, detail="Post not found")
+
+    return templates.TemplateResponse(
+        request,
+        "post.html",
+        {"post": post, "title": post["title"]},
+    )
+
+
+@app.get("/api/posts")
+def get_posts():
+    return posts
